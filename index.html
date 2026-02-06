@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Souka Store | النسخة الاحترافية</title>
+    <style>
+        :root { --main: #27ae60; --dark: #1a1a1a; --gray: #f4f4f4; --red: #e74c3c; }
+        body { font-family: 'Cairo', sans-serif; margin: 0; background: var(--gray); text-align: right; user-select: none; }
+        header { background: var(--dark); color: white; padding: 20px; text-align: center; cursor: pointer; }
+        .nav-tabs { display: flex; overflow-x: auto; background: white; border-bottom: 2px solid #ddd; position: sticky; top: 0; z-index: 100; }
+        .tab-item { padding: 15px 20px; cursor: pointer; font-weight: bold; flex: 1; text-align: center; min-width: 90px; }
+        .tab-item.active { color: var(--main); border-bottom: 3px solid var(--main); }
+        .container { max-width: 600px; margin: auto; padding: 15px; }
+        .product-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); padding: 10px; text-align: center; }
+        .card img { width: 100%; height: 160px; object-fit: cover; border-radius: 8px; }
+        .price { color: var(--main); font-weight: bold; display: block; margin: 5px 0; font-size: 18px; }
+        .page { display: none; animation: fadeIn 0.4s; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        input, select, textarea { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; box-sizing: border-box; font-family: 'Cairo'; }
+        .btn { background: var(--main); color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; }
+        .login-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; align-items: center; justify-content: center; z-index: 2000; }
+        .login-box { background: white; padding: 25px; border-radius: 15px; width: 85%; max-width: 350px; text-align: center; }
+        .custom-alert { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 12px 25px; border-radius: 50px; color: white; font-weight: bold; z-index: 10000; }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // إعداداتك التي ظهرت في الصورة
+    const firebaseConfig = {
+        apiKey: "AIzaSyCuJ1BSHREi85ZWpnKmt7dC6Y",
+        authDomain: "souka-stoer.firebaseapp.com",
+        projectId: "souka-stoer",
+        storageBucket: "souka-stoer.firebasestorage.app",
+        messagingSenderId: "528421506139",
+        appId: "1:528421506139:web:0244753fbf6d",
+        measurementId: "G-EFF828X68S"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // جعل الأدوات متاحة للكود القديم
+    window.db = db;
+    window.addDoc = addDoc;
+    window.collection = collection;
+
+    // جلب السلع فوراً عند إضافتها
+    const q = query(collection(db, "products"), orderBy("date", "desc"));
+    onSnapshot(q, (snapshot) => {
+        window.allProducts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        if (typeof renderProducts === "function") renderProducts();
+    });
+</script>
+
+
+<body>
+
+<div id="login-overlay" class="login-overlay">
+    <div class="login-box">
+        <h3>🔒 دخول الإدارة</h3>
+        <input type="password" id="pass-input" placeholder="أدخل الرمز">
+        <button class="btn" onclick="checkAdminPass()">دخول</button>
+        <button class="btn" style="background:none; color:gray; margin-top:10px;" onclick="closeLogin()">إلغاء</button>
+    </div>
+</div>
+
+<header onclick="handleHeaderClick()">
+    <h2 id="store-name">Souka Store</h2>
+</header>
+
+<div id="main-nav" class="nav-tabs">
+    <div class="tab-item active" onclick="showCat('hoodie', this)">هودي</div>
+    <div class="tab-item" onclick="showCat('pants', this)">سراويل</div>
+    <div class="tab-item" onclick="showCat('tshirt', this)">تيشيرتات</div>
+    <div class="tab-item" onclick="showCat('ensemble', this)">أطقم</div>
+</div>
+
+<div class="container">
+    <div id="home-page" class="page active">
+        <div id="product-list" class="product-grid"></div>
+    </div>
+
+    <div id="order-page" class="page">
+        <button onclick="showPage('home-page')" style="color:var(--main); background:none; border:none; padding:10px; cursor:pointer;">← العودة</button>
+        <div style="text-align:center;">
+            <img id="p-img" src="" style="width:100px; border-radius:10px;">
+            <h3 id="p-title" style="margin:5px;"></h3>
+            <p id="p-price" class="price"></p>
+        </div>
+        
+        <input type="text" id="cust-name" placeholder="الاسم الكامل">
+        <input type="tel" id="cust-phone" placeholder="رقم الهاتف">
+        
+        <select id="cust-size">
+            <option value="">-- اختر المقاس --</option>
+            <option value="S">S</option>
+            <option value="M">M</option>
+            <option value="L">L</option>
+            <option value="XL">XL</option>
+            <option value="XXL">XXL</option>
+        </select>
+
+        <select id="cust-wilaya"></select>
+        <textarea id="cust-address" placeholder="العنوان بالتفصيل"></textarea>
+        <button class="btn" id="submit-btn" onclick="submitOrder()">تأكيد الطلب</button>
+    </div>
+
+    <div id="admin-page" class="page">
+        <h3>➕ إضافة منتج جديد</h3>
+        <input type="file" id="new-file" accept="image/*" onchange="handleFileSelect(event)">
+        <input type="text" id="new-name" placeholder="اسم المنتج">
+        <input type="text" id="new-price" placeholder="السعر (مثال: 3500 دج)">
+        <select id="new-cat">
+            <option value="hoodie">هودي</option>
+            <option value="pants">سراويل</option>
+            <option value="tshirt">تيشيرتات</option>
+            <option value="ensemble">أطقم</option>
+        </select>
+        <button class="btn" onclick="saveProduct()">حفظ المنتج</button>
+        <button class="btn" style="background:#666; margin-top:10px;" onclick="showPage('home-page')">خروج</button>
+    </div>
+</div>
+
+<script>
+    // --- بيانات التليجرام الخاصة بك ---
+    const TELEGRAM_TOKEN = "7993920406:AAF2ihysJlIEJBuyJmxKSSAPQbfVd05Hyk8";
+    const CHAT_ID = "8065458311";
+
+    const wilayas = ["01-أدرار","02-الشلف","03-الأغواط","04-أم البواقي","05-باتنة","06-بجاية","07-بسكرة","08-بشار","09-البليدة","10-البويرة","11-تمنراست","12-تبسة","13-تلمسان","14-تيارت","15-تيزي وزو","16-الجزائر","17-الجلفة","18-جيجل","19-سطيف","20-سعيدة","21-سكيكدة","22-سيدي بلعباس","23-عنابة","24-قالمة","25-قسنطينة","26-المدية","27-مستغانم","28-المسيلة","29-معسكر","30-ورقلة","31-وهران","32-البيض","33-إليزي","34-برج بوعريريج","35-بومرداس","36-الطارف","37-تندوف","38-تيسمسيلت","39-الوادي","40-خنشلة","41-سوق أهراس","42-تيبازة","43-ميلة","44-عين الدفلى","45-النعامة","46-عين تموشنت","47-غرداية","48-غليزان","49-تيميمون","50-برج باجي مختار","51-أولاد جلال","52-بني عباس","53-عين صالح","54-عين قزام","55-تقرت","56-جانت","57-المغير","58-المنيعة"];
+    let products = JSON.parse(localStorage.getItem('dzStoreData')) || [];
+    let adminPass = localStorage.getItem('dzAdminPass') || "1234";
+    let currentCategory = 'hoodie';
+    let base64Image = "";
+    let clickCount = 0;
+
+    const selW = document.getElementById('cust-wilaya');
+    selW.innerHTML = '<option value="">-- الولاية --</option>';
+    wilayas.forEach(w => selW.innerHTML += `<option value="${w}">${w}</option>`);
+
+    async function submitOrder() {
+        const n = document.getElementById('cust-name').value;
+        const ph = document.getElementById('cust-phone').value;
+        const wi = document.getElementById('cust-wilaya').value;
+        const ad = document.getElementById('cust-address').value;
+        const sz = document.getElementById('cust-size').value;
+        const pTitle = document.getElementById('p-title').innerText;
+        const pPrice = document.getElementById('p-price').innerText;
+
+        if(!n || !ph || !wi || !ad || !sz) return showAlert("⚠️ املأ البيانات واختر المقاس", "red");
+
+        const btn = document.getElementById('submit-btn');
+        btn.innerText = "جاري الإرسال...";
+        btn.disabled = true;
+
+        const message = `
+🛒 *طلب جديد من Souka Store*
+-------------------------
+📦 *المنتج:* ${pTitle}
+📏 *المقاس:* ${sz} 
+💰 *السعر:* ${pPrice}
+-------------------------
+👤 *الاسم:* ${n}
+📞 *الهاتف:* ${ph}
+📍 *الولاية:* ${wi}
+🏠 *العنوان:* ${ad}
+        `;
+
+        try {
+            const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ chat_id: CHAT_ID, text: message, parse_mode: "Markdown" })
+            });
+            if (response.ok) {
+                showAlert("✅ تم إرسال طلبك بنجاح!", "green");
+                setTimeout(() => location.reload(), 2000);
+            } else { throw new Error(); }
+        } catch (e) {
+            showAlert("❌ فشل! تأكد من ضغط Start في البوت", "red");
+            btn.innerText = "تأكيد الطلب"; btn.disabled = false;
+        }
+    }
+
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 400;
+                canvas.height = img.height * (400 / img.width);
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                base64Image = canvas.toDataURL('image/jpeg', 0.7);
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function handleHeaderClick() {
+        clickCount++;
+        if(clickCount === 5) { document.getElementById('login-overlay').style.display = 'flex'; clickCount = 0; }
+        setTimeout(() => clickCount = 0, 3000);
+    }
+
+    function checkAdminPass() {
+        if(document.getElementById('pass-input').value === adminPass) {
+            closeLogin(); showPage('admin-page');
+        } else alert("الرمز خاطئ!");
+    }
+
+    function closeLogin() { document.getElementById('login-overlay').style.display = 'none'; }
+    function showPage(pId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(pId).classList.add('active');
+        document.getElementById('main-nav').style.display = (pId === 'home-page') ? 'flex' : 'none';
+    }
+
+    function saveProduct() {
+        const n = document.getElementById('new-name').value;
+        const p = document.getElementById('new-price').value;
+        const c = document.getElementById('new-cat').value;
+        if(!n || !p || !base64Image) return showAlert("⚠️ املأ كافة البيانات", "red");
+        products.push({name: n, price: p, img: base64Image, cat: c});
+        localStorage.setItem('dzStoreData', JSON.stringify(products));
+        location.reload();
+    }
+
+    function renderProducts() {
+        const list = document.getElementById('product-list');
+        list.innerHTML = '';
+        products.filter(p => p.cat === currentCategory).forEach(p => {
+            list.innerHTML += `<div class="card">
+                <img src="${p.img}">
+                <h4>${p.name}</h4>
+                <span class="price">${p.price}</span>
+                <button class="btn" style="padding:8px;" onclick="openCheckout('${p.name}', '${p.price}', '${p.img}')">اطلب الآن</button>
+            </div>`;
+        });
+    }
+
+    function openCheckout(t, p, i) {
+        showPage('order-page');
+        document.getElementById('p-title').innerText = t;
+        document.getElementById('p-price').innerText = p;
+        document.getElementById('p-img').src = i;
+    }
+
+    function showCat(cat, el) {
+        currentCategory = cat;
+        document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+        el.classList.add('active');
+        renderProducts();
+    }
+
+    function showAlert(m, c) {
+        const a = document.createElement('div');
+        a.className = 'custom-alert'; a.style.background = c === 'green' ? '#27ae60' : '#e74c3c';
+        a.innerText = m; document.body.appendChild(a);
+        setTimeout(() => a.remove(), 2500);
+    }
+
+    renderProducts();
+</script>
+</body>
+</html>
